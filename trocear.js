@@ -20,6 +20,7 @@ function fnv1a(s) {
 function clave(dominio) { return (fnv1a(dominio) & 0xfff).toString(16).padStart(3, '0'); }
 function autoridad(pos, total) {
   if (!pos || pos < 1) return 0;
+  if (!(total > 1)) return pos <= 1 ? 100 : 0; // índice de un solo dominio: log10(1) = 0 daba NaN (verificador, 29/11)
   const r = Math.log10(pos) / Math.log10(total);
   return Math.max(0, Math.min(100, Math.round(100 * (1 - Math.pow(Math.min(1, r), 1.5)))));
 }
