@@ -22,7 +22,8 @@ echo "· $NV dominios; contando dominios que enlazan (aristas)" >&2
 leer edges | node "$DIR/contar.js" "$NV" "$TMP/indeg.bin"
 echo "· uniendo vértices" >&2
 leer vertices | node "$DIR/vertices.js" "$TMP/indeg.bin" > "$TMP/vert.tsv"
-sort -c -t$'\t' -k1,1 "$TMP/vert.tsv" # vertices ya viene ordenado: si no, para aquí
+# vertices viene ordenado por dominio; si una versión no lo estuviera, se ordena aquí (join lo necesita)
+sort -c -t$'\t' -k1,1 "$TMP/vert.tsv" 2>/dev/null || sort -t$'\t' -k1,1 -S 1G --compress-program=gzip -T "$TMP" -o "$TMP/vert.tsv" "$TMP/vert.tsv"
 echo "· ordenando ranks por dominio" >&2
 leer ranks | awk -F'\t' 'NR>1 && $1 !~ /^#/ {print $5"\t"$1"\t"$3}' | sort -t$'\t' -k1,1 -S 1G --compress-program=gzip -T "$TMP" > "$TMP/ranks.tsv"
 TOTAL=$(wc -l < "$TMP/ranks.tsv" | tr -d ' ')
