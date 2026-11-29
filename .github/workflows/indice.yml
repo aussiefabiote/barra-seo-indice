@@ -1,0 +1,68 @@
+name: Construir y publicar el índice
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Versión del grafo de Common Crawl (vacío = la más reciente)'
+        required: false
+        default: ''
+      min_enlaces:
+        description: 'Mínimo de dominios que enlazan para entrar en el índice'
+        required: false
+        default: '2'
+  schedule:
+    - cron: '0 4 5 1,4,7,10 *' # cada trimestre (Common Crawl publica el grafo cada ~3 meses)
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: indice
+  cancel-in-progress: false
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Disco de trabajo (/mnt tiene más espacio que /)
+        run: |
+          sudo mkdir -p /mnt/tmp /mnt/salida && sudo chown -R "$USER" /mnt/tmp /mnt/salida
+          df -h / /mnt
+      - name: Versión del grafo
+        id: rel
+        run: |
+          REL="${{ inputs.release }}"
+          if [ -z "$REL" ]; then REL=$(curl -sf https://index.commoncrawl.org/graphinfo.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0].id))'); fi
+          echo "release=$REL" >> "$GITHUB_OUTPUT"
+          echo "Versión: $REL"
+      - name: Construir
+        env:
+          TMPDIR_INDICE: /mnt/tmp
+        run: bash construir.sh /mnt/salida "${{ steps.rel.outputs.release }}" "${{ inputs.min_enlaces || '2' }}"
+      - name: Tamaño
+        run: |
+          cat /mnt/salida/meta.json
+          du -sh /mnt/salida
+          ls /mnt/salida | wc -l
+          cp README.md /mnt/salida/ 2>/dev/null || true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: /mnt/salida
+
+  publicar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4
