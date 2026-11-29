@@ -37,7 +37,9 @@ if (modo === 'marcar') {
     const dominio = rev.split('.').reverse().join('.');
     // [autoridad 0–100, dominios que enlazan, hosts, puesto centralidad, puesto PageRank]
     const datos = [autoridad(Number(hc), total), Number(enl), Number(hosts), Number(hc) || null, Number(pr) || null];
-    process.stdout.write(clave(dominio) + '\t' + dominio + '\t' + JSON.stringify(datos) + '\n');
+    // Si la salida va llena (el sort de después es más lento), se espera: sin esto Node acumula
+    // la salida en memoria y revienta (pasó en la 1.ª ejecución con 145 M dominios).
+    if (!process.stdout.write(clave(dominio) + '\t' + dominio + '\t' + JSON.stringify(datos) + '\n')) { rl.pause(); process.stdout.once('drain', () => rl.resume()); }
     entran++;
   });
   rl.on('close', () => console.error(JSON.stringify({ entran, fueraPorMinimo: fuera })));
